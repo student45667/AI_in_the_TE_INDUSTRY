@@ -1,0 +1,168 @@
+# =====================================================================
+# DAC60501 — 12-bit voltage-output DAC with 2.5 V internal reference
+# Source: TI SBAS794 Rev. E (Aug 2023). See dac60501_ref.md.
+# Modeled as an MSX1 internal IP block: registers reached through the MSX1
+# SPI regfile (base + offset), offsets kept as in the datasheet.
+# =====================================================================
+block:
+  name: DAC60501
+  type: mixed
+  version: 0.1
+  source: "TI SBAS794 Rev. E"
+  description: >
+    12-bit buffered voltage-output DAC, internal 2.5 V reference (or external
+    on VREFIO), reference divider (REF-DIV) and buffer gain (BUFF-GAIN),
+    async or LDAC-synchronous update, power-down to 1 kOhm.
+  depends_on: []
+  variant: Z        # Z = power-on zero scale (M = midscale: DATA reset 0x800, DEVID 0x2195)
+
+function:
+  summary: "12-bit code -> VOUT = CODE/4096 x VREF x GAIN / DIV."
+  signal_path:
+    - {stage: buffer_reg,  in: "DAC.DATA (SPI write)", out: "code[11:0]", controlled_by: "SPI write"}
+    - {stage: active_reg,  in: "code[11:0]", out: "code_act[11:0]", controlled_by: "SYNC.DAC_SYNC_EN, TRIGGER.LDAC"}
+    - {stage: reference,   in: "internal 2.5 V or VREFIO", out: vref_int, controlled_by: "CONFIG.REF_PWDWN, GAIN.REF_DIV"}
+    - {stage: string_dac,  in: "code_act, vref_int", out: v_dac, controlled_by: CONFIG.DAC_PWDWN}
+    - {stage: out_buffer,  in: v_dac, out: VOUT, controlled_by: "GAIN.BUFF_GAIN, STATUS.REF_ALARM"}
+  transfer:
+    - {output: VOUT, expr: "DATA / 4096 * VREF * (2 if BUFF_GAIN else 1) / (2 if REF_DIV else 1)",
+       when: "DAC_PWDWN == 0 and REF_ALARM == 0",
+       expression: "VOUT = CODE/4096 x VREF x GAIN / DIV",
+       latency: "settle ±2 LSB: ~3 us small step, ~5 us 1/4-3/4 scale", range: "0 .. VDD minus ~0.1-0.3 V headroom"}
+    - {output: VOUT, expression: "0 V (reference buffer off)", when: "REF_ALARM == 1"}
+    - {output: VOUT, expression: "1 kOhm to AGND", when: "DAC_PWDWN == 1"}
+  io_examples:
+    - {settings: {VREF: 2.5, REF_DIV: 1, BUFF_GAIN: 1}, inputs: {CODE: 0x800}, expected: {VOUT_V: 1.25}}
+    - {settings: {VREF: 2.5, REF_DIV: 1, BUFF_GAIN: 1}, inputs: {CODE: 0xFFF}, expected: {VOUT_V: 2.4994}}
+    - {settings: {VREF: 2.5, REF_DIV: 1, BUFF_GAIN: 0}, inputs: {CODE: 0xFFF}, expected: {VOUT_V: 1.2497}}
+    - {settings: {VDD: 3.3, VREF: 2.5, REF_DIV: 0}, expected: {REF_ALARM: 1, VOUT_V: 0, note: "INFERRED: no headroom"}}
+  behavior: |
+    DAC write: buffer = DATA[15:4]; if DAC_SYNC_EN == 0: active = buffer (on SYNC rise)
+    TRIGGER.LDAC = 1 and DAC_SYNC_EN == 1: active = buffer; LDAC self-clears
+    TRIGGER.SOFT_RESET = 0b1010: all registers -> reset values; field self-clears
+    REF_ALARM = 1 when reference-to-VDD headroom too small -> buffer off, VOUT = 0 V,
+                codes kept; clears when headroom restored
+
+power:
+  domains:
+    - {port: VDD, nominal_V: 3.3, min_V: 2.7, max_V: 5.5,
+       current_mA: {off: 0.015, active_typ: 1.5, active_max: 2.0},
+       note: "active_max with internal reference at full scale; 1.4 mA max with external ref"}
+
+ports:
+  - {name: VDD,    dir: in,    kind: power,  width: 1}
+  - {name: VREFIO, dir: inout, kind: bias,   width: 1, nominal_V: 2.5,
+     description: "Internal ref out (>= 150 nF to AGND) or external ref in (REF_PWDWN=1)"}
+  - {name: VOUT,   dir: out,   kind: analog, width: 1, out_range_V: ["0", "VDD - 0.1"]}
+
+# NOOP (0x0, write-only) intentionally omitted: MSX1 policy has no WO registers.
+registers:
+  - name: DEVID
+    offset: 0x01
+    fields:
+      - {name: RESOLUTION, bits: "14:12", access: RO, reset: 2, description: "Resolution code: 2 = 12-bit"}
+      - {name: RSV_11_8,   bits: "11:8",  access: RO, reset: 1, description: "Reserved"}
+      - {name: RSTSEL,     bits: "7",     access: RO, reset: 0, description: "Power-on level", values: {0: "Z zero scale", 1: "M midscale"}}
+      - {name: RSV_6_0,    bits: "6:0",   access: RO, reset: 0x15, description: "Reserved"}
+  - name: SYNC
+    offset: 0x02
+    fields:
+      - {name: DAC_SYNC_EN, bits: "0", access: RW, reset: 0, description: "Update mode", values: {0: "async (immediate)", 1: "sync (on LDAC)"}}
+  - name: CONFIG
+    offset: 0x03
+    fields:
+      - {name: DAC_PWDWN, bits: "0", access: RW, reset: 0, description: "1 = DAC powered down, VOUT 1 kOhm to AGND"}
+      - {name: REF_PWDWN, bits: "8", access: RW, reset: 0, description: "1 = internal reference off (external ref on VREFIO)"}
+  - name: GAIN
+    offset: 0x04
+    fields:
+      - {name: BUFF_GAIN, bits: "0", access: RW, reset: 1, description: "Buffer gain", values: {0: "x1", 1: "x2"}}
+      - {name: REF_DIV,   bits: "8", access: RW, reset: 0, description: "Reference divider", values: {0: "/1", 1: "/2"}}
+  - name: TRIGGER
+    offset: 0x05
+    fields:
+      - {name: SOFT_RESET, bits: "3:0", access: WSC, reset: 0, description: "Write 0b1010 to reset to defaults; self-clearing"}
+      - {name: LDAC,       bits: "4",   access: WSC, reset: 0, description: "Write 1: load DAC (sync mode); self-clearing"}
+  - name: STATUS
+    offset: 0x07
+    fields:
+      - {name: REF_ALARM, bits: "0", access: RO, reset: 0, description: "1 = reference headroom too small, VOUT = 0 V"}
+  - name: DAC
+    offset: 0x08
+    fields:
+      - {name: DATA, bits: "15:4", access: RW, reset: 0, description: "12-bit code, left-aligned (bits 3:0 = 0); M variant reset 0x800"}
+
+control_signals:
+  - {name: sync_mode,  driven_by: SYNC.DAC_SYNC_EN,   effect: "Hold active register until LDAC", settle_us: 0}
+  - {name: dac_pd,     driven_by: CONFIG.DAC_PWDWN,   effect: "Buffer off, VOUT to AGND via 1 kOhm", settle_us: 5}
+  - {name: ref_pd,     driven_by: CONFIG.REF_PWDWN,   effect: "Internal reference off", settle_us: 0}
+  - {name: buf_gain2,  driven_by: GAIN.BUFF_GAIN,     effect: "Output buffer gain x2", settle_us: 5}
+  - {name: ref_div2,   driven_by: GAIN.REF_DIV,       effect: "Reference halved internally", settle_us: 5}
+  - {name: ldac_pls,   driven_by: TRIGGER.LDAC,       effect: "active_reg <= buffer_reg", settle_us: 5}
+  - {name: srst,       driven_by: TRIGGER.SOFT_RESET, effect: "Reset all registers (code 0b1010)", settle_us: 250}
+
+specs:
+  - {name: INL,           min: -1,     typ: null,  max: 1,      unit: LSB,   conditions: "end-point fit, codes 16..4031", test_method: "static ramp"}
+  - {name: DNL,           min: -1,     typ: null,  max: 1,      unit: LSB,   conditions: "", test_method: "static ramp"}
+  - {name: TUE,           min: -0.1,   typ: 0.04,  max: 0.1,    unit: "%FSR", conditions: "", test_method: "all codes vs ideal"}
+  - {name: zero_code_err, min: -1.5,   typ: 0.5,   max: 1.5,    unit: mV,    conditions: "code 0", test_method: "DMM on VOUT"}
+  - {name: offset_err,    min: -1.5,   typ: 0.5,   max: 1.5,    unit: mV,    conditions: "", test_method: "end-point fit"}
+  - {name: gain_err,      min: -0.1,   typ: 0.04,  max: 0.1,    unit: "%FSR", conditions: "", test_method: "end-point fit"}
+  - {name: fs_err,        min: -0.1,   typ: 0.04,  max: 0.1,    unit: "%FSR", conditions: "full-scale code", test_method: "DMM on VOUT"}
+  - {name: vref_int,      min: 2.4975, typ: 2.5,   max: 2.5025, unit: V,     conditions: "25 C, REF_PWDWN=0", test_method: "DMM on VREFIO"}
+  - {name: vref_drift,    min: null,   typ: null,  max: 10,     unit: ppm/C, conditions: "", test_method: "char only"}
+  - {name: settling,      min: null,   typ: 5,     max: null,   unit: us,    conditions: "1/4-3/4 scale to ±2 LSB, VDD 5.5 V, VREFIO 2.5 V (no 3.3 V figure in datasheet)", test_method: "digitizer"}
+  - {name: slew_rate,     min: null,   typ: 2,     max: null,   unit: "V/us", conditions: "", test_method: "digitizer"}
+  - {name: IDD_active,    min: null,   typ: 1.5,   max: 2.0,    unit: mA,    conditions: "full scale, internal ref", test_method: "DPS on VDD"}
+  - {name: IDD_pd,        min: null,   typ: 0.015, max: null,   unit: mA,    conditions: "power-down", test_method: "DPS on VDD"}
+  - {name: t_por,         min: 250,    typ: null,  max: null,   unit: us,    conditions: "power-up to first access", test_method: "by design"}
+
+sequences:
+  - name: init_3v3
+    description: "Bring-up on a 3.3 V supply with internal reference: REF_DIV must be 1."
+    steps:
+      - {op: wait, us: 250, note: "POR delay"}
+      - {op: read,  reg: DEVID, expect: 0x2115}
+      - {op: write, reg: GAIN, value: 0x0101}      # REF_DIV=1, BUFF_GAIN=1 -> FS = 2.5 V
+      - {op: wait,  us: 5}
+      - {op: read,  reg: STATUS, field: REF_ALARM, expect: 0}
+  - name: set_code
+    params: [code]
+    steps:
+      - {op: assert, cond: "SYNC.DAC_SYNC_EN == 0"}
+      - {op: write, reg: DAC, value: "code << 4"}
+      - {op: wait, us: 5}
+  - name: set_code_sync
+    params: [code]
+    steps:
+      - {op: assert, cond: "SYNC.DAC_SYNC_EN == 1"}
+      - {op: write, reg: DAC, value: "code << 4"}
+      - {op: write, reg: TRIGGER, field: LDAC, value: 1}
+      - {op: wait, us: 5}
+  - name: power_down
+    steps:
+      - {op: write, reg: CONFIG, field: DAC_PWDWN, value: 1}
+  - name: soft_reset
+    description: "Software reset starts a POR event (SBAS794E 8.3.4); 250 us wait inferred from POR delay."
+    steps:
+      - {op: write, reg: TRIGGER, field: SOFT_RESET, value: 0b1010}
+      - {op: wait, us: 250}
+
+constraints:
+  - {text: "No access during the 250 us power-on reset delay.", source: "SBAS794 POR"}
+  - {text: "With VDD 2.7-3.3 V and the internal 2.5 V reference, REF_DIV must be 1 (INFERRED from ref range limits).",
+     rule: "VDD <= 3.3 and REF_PWDWN == 0 -> REF_DIV == 1"}
+  - {text: "External reference: REF_DIV=0 needs 1.2 V <= VREF <= 0.5*VDD (0.5*(VDD-0.2) below 3.3 V); REF_DIV=1 needs 2.4 V <= VREF <= VDD (VDD-0.2 below 3.3 V)."}
+  - {text: "Check STATUS.REF_ALARM = 0 after changing REF_DIV or REF_PWDWN; while 1, VOUT = 0 V."}
+  - {text: "VREFIO needs >= 150 nF to AGND when the internal reference is used."}
+  - {text: "Load on VOUT: >= 0.25 kOhm (VDD 2.7 V) / >= 0.5 kOhm (VDD 5.5 V); <= 2 nF with no resistive load, <= 10 nF with 2 kOhm.", source: "SBAS794E 7.5 CLOAD"}
+  - {text: "DAC data is left-aligned: write code << 4; bits 3:0 must be 0."}
+  - {text: "SOFT_RESET accepts only code 0b1010; other values have no defined effect."}
+
+test_hooks:
+  - {name: devid_check, access: "read DEVID", description: "0x2115 (Z) / 0x2195 (M) confirms part and variant"}
+  - {name: vref_observe, access: "pin VREFIO", description: "Internal reference directly measurable"}
+
+notes:
+  - "Standalone chip SPI is write-only (no SDO); readback here assumes the MSX1 regfile."
+  - "I2C mode of the standalone chip is not modeled."
