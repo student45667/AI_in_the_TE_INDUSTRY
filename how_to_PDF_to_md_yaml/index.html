@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spec → MD → YAML: from datasheet to a checked block model</title>
+<style>
+:root{--ink:#22212b;--muted:#5F5E5A;--line:#e3e1da;--bg:#fbfaf7;--navy:#3C3489;--violet:#534AB7;--teal:#0F6E56;--coral:#993C1D;--card:#fff}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;background:#efedf9;color:var(--navy);padding:1px 5px;border-radius:4px}
+.hero{background:linear-gradient(135deg,#26215C 0%,#3C3489 55%,#534AB7 100%);color:#fff;padding:72px 0 64px}
+.eyebrow{text-transform:uppercase;letter-spacing:.14em;font-size:13px;color:#CECBF6;margin:0 0 10px}
+.hero h1{font-size:44px;line-height:1.15;margin:0 0 16px;max-width:780px}
+.hero h1 span{color:#9FE1CB}
+.lede{font-size:18px;color:#EEEDFE;max-width:720px;margin:0 0 26px}
+.chips{display:flex;flex-wrap:wrap;gap:10px}
+.chip{padding:6px 14px;border-radius:999px;font-size:14px;font-weight:600;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28)}
+section{margin:56px 0}
+h2{font-size:28px;margin:0 0 18px}
+h3{font-size:18px;margin:0 0 8px}
+.sub{margin:26px 0 12px;color:var(--navy)}
+.muted{color:var(--muted);margin:4px 0 0}
+.figure{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 10px 30px rgba(38,33,92,.08);overflow-x:auto}
+.figure svg{width:100%;height:auto;display:block;min-width:720px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px}
+.card p{margin:0;color:var(--muted)}
+.card.accent{border:2px solid var(--violet);box-shadow:0 8px 22px rgba(83,74,183,.12)}
+.card.accent h3{color:var(--violet)}
+.stage{background:#fff;border:1px solid var(--line);border-radius:18px;padding:30px 32px}
+.stage-head{display:flex;gap:18px;align-items:center;margin-bottom:18px}
+.stage-head h2{margin:0}
+.num{flex:none;width:52px;height:52px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font-size:24px;font-weight:700}
+.steps{margin:0;padding-left:22px}.steps li{margin:6px 0}
+.cats{display:flex;flex-wrap:wrap;gap:8px}
+.cats span{background:#E1F5EE;color:#085041;border:1px solid #9FE1CB;padding:5px 12px;border-radius:8px;font-size:14px;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:15px;background:#fff;border-radius:10px;overflow:hidden}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:#EEEDFE;color:var(--navy);font-weight:700}
+.ticks{list-style:none;padding:0;margin:0}
+.ticks li{position:relative;padding-left:26px;margin:9px 0}
+.ticks li:before{content:"";position:absolute;left:0;top:7px;width:14px;height:14px;border-radius:4px;background:#E1F5EE;border:1.5px solid var(--teal)}
+.term{background:#1e1c2e;color:#e8e6f5;border-radius:12px;padding:18px 20px;font:13.5px/1.6 ui-monospace,Menlo,Consolas,monospace;overflow-x:auto;margin:0}
+.term .dim{color:#8a87a8}.term .ok{color:#97C459}.term .warn{color:#EF9F27}
+.code-card{background:#1e1c2e;border-radius:12px;overflow:hidden}
+.code-title{background:#2c2945;color:#CECBF6;padding:9px 16px;font-size:13px;font-weight:600}
+.code-title code{background:none;color:#9FE1CB}
+.code-card pre{margin:0;padding:16px;color:#e8e6f5;font:13px/1.55 ui-monospace,Menlo,Consolas,monospace;overflow-x:auto}
+.callout{margin-top:18px;background:#FAEEDA;border-left:4px solid #BA7517;padding:14px 18px;border-radius:0 10px 10px 0;color:#633806}
+.callout code{background:#fff3df;color:#854F0B}
+footer{border-top:1px solid var(--line);padding:26px 0;color:var(--muted);font-size:14px;margin-top:40px}
+@media (max-width:820px){.grid2,.grid3{grid-template-columns:1fr}.hero h1{font-size:32px}.stage{padding:22px}}
+</style></head><body>
+<header class="hero">
+  <div class="wrap">
+    <p class="eyebrow">Mixed-signal ASIC modeling</p>
+    <h1>From datasheet to a <span>checked block model</span></h1>
+    <p class="lede">A two-stage, AI-assisted process that turns a long specification into a structured
+      YAML model, then checks it automatically. Diagrams, readable specs and tests are generated
+      from the model, so they never drift from it.</p>
+    <div class="chips">
+      <span class="chip c1">Stage 1 · spec → prose</span>
+      <span class="chip c2">Stage 2 · prose → YAML</span>
+      <span class="chip c3">Stage 3 · integrate &amp; check</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+<section>
+  <h2>The flow</h2>
+  <div class="figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 420"  role="img" aria-label="Spec to MD to YAML flow">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect  rx="16" fill="#FFFFFF"/>
+<text x="520.0" y="30" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#2C2C2A" text-anchor="middle" dominant-baseline="central">From datasheet to a checked block model</text>
+<path d="M20 90 H126 L140 104 V170 H20 Z" fill="#FAECE7" stroke="#993C1D" stroke-width="1.2"/>
+<path d="M126 90 V104 H140" fill="none" stroke="#993C1D" stroke-width="1.2"/>
+<text x="80.0" y="121.0" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#712B13" text-anchor="middle" dominant-baseline="central">Spec / PDF</text>
+<text x="80.0" y="141.0" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#993C1D" text-anchor="middle" dominant-baseline="central">datasheet, IP doc</text>
+<rect x="162" y="103" width="130" height="54" rx="27.0" fill="#3C3489"/>
+<text x="227.0" y="123.0" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Stage 1</text>
+<text x="227.0" y="140.0" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#CECBF6" text-anchor="middle" dominant-baseline="central">spec → prose</text>
+<path d="M314 90 H420 L434 104 V170 H314 Z" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1.2"/>
+<path d="M420 90 V104 H434" fill="none" stroke="#0F6E56" stroke-width="1.2"/>
+<text x="374.0" y="121.0" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#085041" text-anchor="middle" dominant-baseline="central">block_ref.md</text>
+<text x="374.0" y="141.0" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#0F6E56" text-anchor="middle" dominant-baseline="central">17 categories</text>
+<rect x="456" y="103" width="130" height="54" rx="27.0" fill="#3C3489"/>
+<text x="521.0" y="123.0" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Stage 2</text>
+<text x="521.0" y="140.0" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#CECBF6" text-anchor="middle" dominant-baseline="central">prose → model</text>
+<path d="M608 90 H714 L728 104 V170 H608 Z" fill="#EEEDFE" stroke="#534AB7" stroke-width="1.2"/>
+<path d="M714 90 V104 H728" fill="none" stroke="#534AB7" stroke-width="1.2"/>
+<text x="668.0" y="121.0" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#3C3489" text-anchor="middle" dominant-baseline="central">block.yaml</text>
+<text x="668.0" y="141.0" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#534AB7" text-anchor="middle" dominant-baseline="central">structured model</text>
+<rect x="750" y="103" width="130" height="54" rx="27.0" fill="#3C3489"/>
+<text x="815.0" y="123.0" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Stage 3</text>
+<text x="815.0" y="140.0" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#CECBF6" text-anchor="middle" dominant-baseline="central">integrate</text>
+<rect x="902" y="90" width="118" height="80" rx="10" fill="#EAF3DE" stroke="#3B6D11" stroke-width="1.2"/>
+<text x="961" y="121" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#27500A" text-anchor="middle" dominant-baseline="central">check.py</text>
+<text x="961" y="141" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#3B6D11" text-anchor="middle" dominant-baseline="central">PASS</text>
+<line x1="140" y1="130" x2="160" y2="130" stroke="#888780" stroke-width="1.8" marker-end="url(#ah)"/>
+<line x1="292" y1="130" x2="312" y2="130" stroke="#888780" stroke-width="1.8" marker-end="url(#ah)"/>
+<line x1="434" y1="130" x2="454" y2="130" stroke="#888780" stroke-width="1.8" marker-end="url(#ah)"/>
+<line x1="586" y1="130" x2="606" y2="130" stroke="#888780" stroke-width="1.8" marker-end="url(#ah)"/>
+<line x1="728" y1="130" x2="748" y2="130" stroke="#888780" stroke-width="1.8" marker-end="url(#ah)"/>
+<line x1="880" y1="130" x2="900" y2="130" stroke="#888780" stroke-width="1.8" marker-end="url(#ah)"/>
+<text x="227" y="182" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#3C3489" text-anchor="middle" dominant-baseline="central">spec_to_md_prompt.md</text>
+<text x="227" y="199" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#5F5E5A" text-anchor="middle" dominant-baseline="central">map · extract · verify</text>
+<text x="227" y="216" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#5F5E5A" text-anchor="middle" dominant-baseline="central">INFERRED / TBD marked</text>
+<text x="521" y="182" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#3C3489" text-anchor="middle" dominant-baseline="central">md_to_yaml_prompt.md</text>
+<text x="521" y="199" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#5F5E5A" text-anchor="middle" dominant-baseline="central">map · normalize · self-check</text>
+<text x="521" y="216" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#5F5E5A" text-anchor="middle" dominant-baseline="central">access policy, resets</text>
+<text x="815" y="182" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#3C3489" text-anchor="middle" dominant-baseline="central">yaml_conversion_prompt.md</text>
+<text x="815" y="199" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#5F5E5A" text-anchor="middle" dominant-baseline="central">Y/N per file · .bak</text>
+<text x="815" y="216" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#5F5E5A" text-anchor="middle" dominant-baseline="central">references updated</text>
+<text x="374" y="182" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#0F6E56" text-anchor="middle" dominant-baseline="central">block_md_template.md</text>
+<text x="374" y="199" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#5F5E5A" text-anchor="middle" dominant-baseline="central">categories 0–16</text>
+<path d="M668 170 V230" stroke="#534AB7" stroke-width="1.8" fill="none"/>
+<text x="668" y="248" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#534AB7" text-anchor="middle" dominant-baseline="central">generated from the YAML only</text>
+<path d="M668 258 V300 M473 300 H863" stroke="#534AB7" stroke-width="1.8" fill="none"/>
+<line x1="473" y1="300" x2="473" y2="326" stroke="#534AB7" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="385" y="330" width="176" height="56" rx="10" fill="#FFFFFF" stroke="#534AB7" stroke-width="1.2"/>
+<text x="473" y="350" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#3C3489" text-anchor="middle" dominant-baseline="central">Functional diagram</text>
+<text x="473" y="368" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#5F5E5A" text-anchor="middle" dominant-baseline="central">SVG: path, pins, controls</text>
+<line x1="668" y1="300" x2="668" y2="326" stroke="#534AB7" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="580" y="330" width="176" height="56" rx="10" fill="#FFFFFF" stroke="#534AB7" stroke-width="1.2"/>
+<text x="668" y="350" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#3C3489" text-anchor="middle" dominant-baseline="central">Readable spec</text>
+<text x="668" y="368" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#5F5E5A" text-anchor="middle" dominant-baseline="central">HTML · PDF · Markdown</text>
+<line x1="863" y1="300" x2="863" y2="326" stroke="#534AB7" stroke-width="1.8" marker-end="url(#ah)"/>
+<rect x="775" y="330" width="176" height="56" rx="10" fill="#FFFFFF" stroke="#534AB7" stroke-width="1.2"/>
+<text x="863" y="350" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#3C3489" text-anchor="middle" dominant-baseline="central">Tests</text>
+<text x="863" y="368" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#5F5E5A" text-anchor="middle" dominant-baseline="central">YAML · C-style · pseudo</text>
+<path d="M961 170 V280 Q961 290 951 290 H90 Q80 290 80 280 V174" stroke="#BA7517" stroke-width="1.6" stroke-dasharray="5 4" fill="none" marker-end="url(#ah)"/>
+<text x="200" y="304" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#854F0B" text-anchor="start" dominant-baseline="central">conflicts / TBD → back to the source, fix, re-run</text>
+</svg></div>
+</section>
+
+<section>
+  <h2>Why not just a Markdown file?</h2>
+  <div class="grid3">
+    <div class="card">
+      <h3>Prose and tables</h3>
+      <p>Easy to write, easy to read once. Nothing checks it: the same fact appears in three places
+        and slowly disagrees with itself.</p>
+    </div>
+    <div class="card accent">
+      <h3>Structured YAML model</h3>
+      <p>One fact lives in one place. A script compares every value against your references, and
+        an AI reads exact values instead of guessing.</p>
+    </div>
+    <div class="card">
+      <h3>Both, on purpose</h3>
+      <p>Prose stays where it is best: intent, explanations, notes. The model carries everything
+        that can be checked.</p>
+    </div>
+  </div>
+</section>
+
+<section class="stage">
+  <div class="stage-head"><span class="num">1</span><div><h2>Stage 1 — Spec to prose</h2>
+    <p class="muted"><code>spec_to_md_prompt.md</code> + <code>block_md_template.md</code> → <code>&lt;block&gt;_ref.md</code></p></div></div>
+  <ol class="steps">
+    <li><b>Map the document.</b> Mark each section KEEP or SKIP; note variants and revisions.</li>
+    <li><b>Extract by category.</b> Paraphrase; keep every number with its unit, conditions and source.</li>
+    <li><b>Separate facts from conclusions.</b> Derived items are marked <code>INFERRED</code>, gaps <code>TBD</code>, conflicts reported.</li>
+    <li><b>Integration check.</b> Supply range, reference headroom, ranges against neighbours, register policy.</li>
+    <li><b>Self-check.</b> All headings present, every number re-read against its source table.</li>
+  </ol>
+  <h3 class="sub">The 17 categories</h3>
+  <div class="cats">
+    <span>0 Source</span><span>1 Purpose</span><span>2 Supplies &amp; power</span><span>3 Pins / ports</span>
+    <span>4 Reference / clock</span><span>5 Function &amp; transfer</span><span>6 Signal path</span><span>7 Registers</span>
+    <span>8 Modes &amp; states</span><span>9 Timing &amp; sequences</span><span>10 Specifications</span><span>11 Load limits</span>
+    <span>12 Rules</span><span>13 Dependencies</span><span>14 Test hooks</span><span>15 Integration (INFERRED)</span><span>16 Open items</span>
+  </div>
+</section>
+
+<section class="stage">
+  <div class="stage-head"><span class="num">2</span><div><h2>Stage 2 — Prose to YAML</h2>
+    <p class="muted"><code>md_to_yaml_prompt.md</code> → <code>&lt;block&gt;.yaml</code> (standalone)</p></div></div>
+  <div class="grid2">
+    <div>
+      <h3 class="sub">Each category has a home</h3>
+      <table>
+        <tr><th>Prose section</th><th>YAML section</th></tr>
+        <tr><td>2 Supplies</td><td><code>power.domains</code></td></tr>
+        <tr><td>3–4 Pins, reference</td><td><code>ports</code></td></tr>
+        <tr><td>5–6 Function, path</td><td><code>function.transfer / signal_path</code></td></tr>
+        <tr><td>7 Registers</td><td><code>registers</code>, <code>control_signals</code></td></tr>
+        <tr><td>9 Timing</td><td><code>sequences</code></td></tr>
+        <tr><td>10 Specs</td><td><code>specs</code></td></tr>
+        <tr><td>12, 15 Rules</td><td><code>constraints</code> (text + <code>rule</code>)</td></tr>
+      </table>
+    </div>
+    <div>
+      <h3 class="sub">Rules that keep it honest</h3>
+      <ul class="ticks">
+        <li>Source only; <code>TBD</code> becomes <code>null</code> / <code>TODO</code></li>
+        <li>Spec access types mapped to project policy (self-clearing → <code>WSC</code>)</li>
+        <li>Names normalized (<code>REF-DIV</code> → <code>REF_DIV</code>), every rename reported</li>
+        <li>Data alignment kept (12-bit code in bits 15:4)</li>
+        <li>Register resets computed from fields and compared</li>
+        <li>Machine-readable <code>expr</code>, <code>when</code>, <code>rule</code> next to the text</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="stage">
+  <div class="stage-head"><span class="num">3</span><div><h2>Stage 3 — Integrate and check</h2>
+    <p class="muted"><code>yaml_conversion_prompt.md</code> (integration section) + <code>check.py</code></p></div></div>
+  <div class="grid2">
+    <ul class="ticks">
+      <li>Build and check on a copy first</li>
+      <li>One file at a time, explicit <b>Y/N</b>, <code>.bak</code> before the first edit</li>
+      <li>Nothing deleted or renamed</li>
+      <li><code>check.py</code> compares the model with every reference table: connectivity, supply ranges, registers, pins</li>
+    </ul>
+    <pre class="term"><span class="dim">$</span> python3 tools/check.py blocks/top_system.yaml
+model: 11 blocks, 42 registers, 70 fields
+<span class="ok">Errors: 0</span>
+<span class="warn">Conflicts: 2</span>   vdda loads lack the new block
+<span class="warn">Missing: 15</span>    new fields / pins not yet in references
+<span class="dim"># the checker writes the to-do list for the update</span></pre>
+  </div>
+</section>
+
+<section>
+  <h2>Worked example: a 12-bit DAC</h2>
+  <p>A public 12-bit voltage-output DAC datasheet (TI DAC60501) taken through all three stages.</p>
+  <div class="grid2">
+    <div class="code-card">
+      <div class="code-title">Stage 1 · prose (<code>dac60501_ref.md</code>)</div>
+<pre>## 15. Integration notes (INFERRED)
+- On a 3.3 V supply the internal 2.5 V
+  reference exceeds the REF-DIV = 0 limit
+  (about 1.55 V), so REF-DIV must be 1.
+  The default would raise REF-ALARM and
+  hold VOUT at 0 V.</pre>
+    </div>
+    <div class="code-card">
+      <div class="code-title">Stage 2 · model (<code>dac60501.yaml</code>)</div>
+<pre>constraints:
+  - text: "With VDD 2.7-3.3 V and the internal
+      reference, REF_DIV must be 1 (INFERRED)."
+    rule: "VDD &lt;= 3.3 and REF_PWDWN == 0
+           -&gt; REF_DIV == 1"
+sequences:
+  - name: init_3v3
+    steps:
+      - {op: wait,  us: 250}
+      - {op: read,  reg: DEVID, expect: 0x2115}
+      - {op: write, reg: GAIN,  value: 0x0101}
+      - {op: read,  reg: STATUS, field: REF_ALARM, expect: 0}</pre>
+    </div>
+  </div>
+  <div class="callout">The datasheet never states this rule in one sentence. It follows from two
+    separate facts plus the target supply. Marking it <code>INFERRED</code> keeps it visible and reviewable,
+    and the <code>rule</code> makes it checkable.</div>
+</section>
+
+<section>
+  <h2>Generated from the YAML only</h2>
+  <div class="grid3">
+    <div class="card"><h3>Functional diagram</h3><p>Signal path, pins, control registers wired to the stages they control, readback, register map.</p></div>
+    <div class="card"><h3>Readable spec</h3><p>HTML, PDF and Markdown: overview, transfer, pins, power, registers, modes, specs, sequences, rules.</p></div>
+    <div class="card"><h3>Tests</h3><p>Test flows that use only registers and sequences defined in the model: YAML, C-style and pseudo-code.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>The kit</h2>
+  <table class="files">
+    <tr><th>File</th><th>Role</th></tr>
+    <tr><td><code>spec_to_yaml_guide.md</code></td><td>Start here: the worked example, step by step</td></tr>
+    <tr><td><code>block_md_template.md</code></td><td>The 17 categories, each tagged with its YAML section</td></tr>
+    <tr><td><code>spec_to_md_prompt.md</code></td><td>Stage 1 prompt</td></tr>
+    <tr><td><code>md_to_yaml_prompt.md</code></td><td>Stage 2 prompt, with a built-in self-check</td></tr>
+    <tr><td><code>yaml_conversion_prompt.md</code></td><td>Stage 3: integrating a block into the system</td></tr>
+    <tr><td><code>check.py</code></td><td>Model + reference cross-check, one report</td></tr>
+    <tr><td><code>dac60501_ref.md</code>, <code>dac60501.yaml</code></td><td>The DAC example: Stage 1 and Stage 2 output</td></tr>
+  </table>
+</section>
+
+
+</main>
+<footer><div class="wrap">Spec → MD → YAML · structured models for test and integration</div></footer>
+
+</body></html>
