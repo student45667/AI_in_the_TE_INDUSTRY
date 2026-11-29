@@ -1,3 +1,7 @@
+> 🌐 **Graphical version:** [student45667.github.io/AI_in_the_TE_INDUSTRY/how_to_PDF_to_md_yaml](https://student45667.github.io/AI_in_the_TE_INDUSTRY/how_to_PDF_to_md_yaml/)
+
+
+
 # From datasheet to a checked block model
 
 A two-stage, AI-assisted process that turns a long specification (PDF, datasheet,
